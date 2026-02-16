@@ -7,7 +7,10 @@ pub enum AppError {
     DatabaseError(#[from] sqlx::Error),
 
     #[error("resource not found: {0}")]
-    NotFound(String)
+    NotFound(String),
+
+    #[error("invalid login")]
+    InvalidLogin()
 }
 
 #[derive(serde::Serialize)]
@@ -36,6 +39,15 @@ impl IntoResponse for AppError {
                     ErrorResponse {
                         status: 404,
                         message: format!("resource not found {}", e)
+                    }
+                )
+            },
+            AppError::InvalidLogin()=>{
+                (
+                    StatusCode::UNAUTHORIZED,
+                    ErrorResponse {
+                        status: 401,
+                        message: "invalid username or password".to_string()
                     }
                 )
             }

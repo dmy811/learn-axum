@@ -32,6 +32,7 @@ async fn main() {
     let app: Router = Router::new()
     .route("/tasks", post(routes::task::create_task).get(routes::task::list_tasks))
     .route("/tasks/{id}", patch(routes::task::update_task).delete(routes::task::delete_task))
+    .route("/login", post(routes::auth::login))
     .with_state(app_state)
     .layer(app_layer);
 
