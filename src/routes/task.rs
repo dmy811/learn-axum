@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 
 use crate::error::AppError;
 use crate::AppState;
+use crate::layers::auth::USER_CONTEXT;
 use crate::models::auth::UserContext;
 use crate::models::task::CreateTask;
 use crate::models::task::Task;
@@ -12,9 +13,10 @@ use crate::models::task::UpdateTask;
 
 pub async fn create_task(
     State(app_state): State<AppState>,
-    Extension(user_ctx): Extension<UserContext>,
     Json(payload): Json<CreateTask>,
 ) -> Result<Json<Task>, AppError> {
+    let user_ctx = USER_CONTEXT.with(|u| u.clone());
+    
     let data_result = sqlx::query_as!(
         Task,
         "INSERT INTO tasks (title, created_by) VALUES ($1, $2) RETURNING id, title, completed, created_by",

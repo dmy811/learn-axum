@@ -5,6 +5,10 @@ use jsonwebtoken::{DecodingKey, Validation, decode};
 
 use crate::{error::AppError, models::auth::{Claim, UserContext}};
 
+tokio::task_local! {
+    pub static USER_CONTEXT: UserContext
+}
+
 pub async fn validate_token(mut req: Request, next: Next) -> Result<Response, AppError>{
     let token = req.headers()
     .get(AUTHORIZATION)
@@ -22,9 +26,17 @@ pub async fn validate_token(mut req: Request, next: Next) -> Result<Response, Ap
         &Validation::default()
     ).map_err(|_| AppError::InvalidToken())?;
 
-    req.extensions_mut().insert(UserContext {
-        username: claim.claims.sub
-    });
+    // dibawah cara biasa 
+    // req.extensions_mut().insert(UserContext {
+    //     username: claim.claims.sub
+    // });    
 
-    Ok(next.run(req).await)
+    // Ok(next.run(req).await)
+    // jika pakai yang di atas maka di routes yang membutuhkan authenticated credential harus pakai parameter ini Extension(user_ctx): Extension<UserContext>
+
+    // dibawah kalau pakai task local
+    let user_context = UserContext {
+        username: claim.claims.sub
+    };
+    Ok(USER_CONTEXT.scope(user_context, next.run(req)).await)
 }
