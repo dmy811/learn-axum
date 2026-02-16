@@ -1,3 +1,5 @@
+use std::env;
+
 use axum::{Json, extract::State};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{EncodingKey, Header};
@@ -32,10 +34,13 @@ pub async fn login(
         exp: expiration.timestamp() as usize
     };
 
+    let jwt_secret = env::var("JWT_SECRET")
+    .map_err(|_| AppError::InvalidLogin())?; 
+
     let jwt = jsonwebtoken::encode(
         &Header::default(),
         &claims,
-        &EncodingKey::from_secret("xx11xx11".as_ref())
+        &EncodingKey::from_secret(jwt_secret.as_ref())
     ).map_err(|_| AppError::InvalidLogin())?; 
 
     Ok(Json(LoginResponse {

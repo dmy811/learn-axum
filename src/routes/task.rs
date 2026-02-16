@@ -1,9 +1,10 @@
-use axum::Json;
+use axum::{Extension, Json};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
 use crate::error::AppError;
 use crate::AppState;
+use crate::models::auth::UserContext;
 use crate::models::task::CreateTask;
 use crate::models::task::Task;
 use crate::models::task::UpdateTask;
@@ -11,12 +12,14 @@ use crate::models::task::UpdateTask;
 
 pub async fn create_task(
     State(app_state): State<AppState>,
-    Json(payload): Json<CreateTask>
+    Extension(user_ctx): Extension<UserContext>,
+    Json(payload): Json<CreateTask>,
 ) -> Result<Json<Task>, AppError> {
     let data_result = sqlx::query_as!(
         Task,
-        "INSERT INTO tasks (title) VALUES ($1) RETURNING id, title, completed",
+        "INSERT INTO tasks (title, created_by) VALUES ($1, $2) RETURNING id, title, completed, created_by",
         payload.title,
+        user_ctx.username
     ).fetch_one(&app_state.db).await?;
 
     Ok(Json(data_result))
@@ -27,7 +30,7 @@ pub async fn list_tasks(
 ) -> Result<Json<Vec<Task>>, AppError>{
     let data_result = sqlx::query_as!(
         Task,
-        "SELECT id, title, completed FROM tasks ORDER BY id"
+        "SELECT id, title, completed, created_by FROM tasks ORDER BY id"
     ).fetch_all(&app_state.db).await?;
 
     Ok(Json(data_result))

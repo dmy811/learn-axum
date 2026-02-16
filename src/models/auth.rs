@@ -16,3 +16,8 @@ pub struct LoginRequest {
 pub struct LoginResponse {
     pub token: String
 }
+
+#[derive(Clone)]
+pub struct UserContext {
+    pub username: String
+}

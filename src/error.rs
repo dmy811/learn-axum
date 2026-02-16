@@ -10,7 +10,10 @@ pub enum AppError {
     NotFound(String),
 
     #[error("invalid login")]
-    InvalidLogin()
+    InvalidLogin(),
+
+    #[error("invalid token")]
+    InvalidToken()
 }
 
 #[derive(serde::Serialize)]
@@ -48,6 +51,15 @@ impl IntoResponse for AppError {
                     ErrorResponse {
                         status: 401,
                         message: "invalid username or password".to_string()
+                    }
+                )
+            },
+            AppError::InvalidToken()=>{
+                (
+                    StatusCode::UNAUTHORIZED,
+                    ErrorResponse {
+                        status: 401,
+                        message: "invalid or missing token".to_string()
                     }
                 )
             }
