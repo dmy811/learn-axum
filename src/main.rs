@@ -5,9 +5,12 @@ mod layers;
 mod models;
 
 
-use axum::{Router, middleware::{from_fn}, routing::{patch, post}, serve};
+use std::net::SocketAddr;
+
+use axum::{Router, ServiceExt, middleware::from_fn, routing::{patch, post}, serve};
 use sqlx::{PgPool};
 use tokio::{net::TcpListener};
+use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
 use crate::state::AppState;
 
 
@@ -22,6 +25,12 @@ async fn main() {
         db: db_pool
     };
 
+    let governor_layer = GovernorConfigBuilder::default()
+    .per_second(5)
+    .burst_size(10) // untuk ngasih kelonggaran pas awal awal kasih 10 request sekaligus ngga papa
+    .finish()
+    .expect("could not build governor");
+
     let public_route = Router::new()
     .route("/login", post(routes::auth::login));
 
@@ -34,7 +43,8 @@ async fn main() {
     let app: Router = Router::new()
     .merge(public_route)
     .merge(protected_route)
-    .with_state(app_state);
+    .with_state(app_state)
+    .layer(GovernorLayer::new(governor_layer));
 
     //  let app_layer = ServiceBuilder::new()
     // .layer(from_fn(middleware_satu))
@@ -49,5 +59,5 @@ async fn main() {
 
 
     let listener = TcpListener::bind("0.0.0.0:4000").await.unwrap();
-    serve(listener, app).await.unwrap();
+    serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await.unwrap();
 }
