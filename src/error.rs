@@ -1,0 +1,46 @@
+use axum::{Json, http::StatusCode, response::IntoResponse};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum AppError {
+    #[error("database error: {0}")]
+    DatabaseError(#[from] sqlx::Error),
+
+    #[error("resource not found: {0}")]
+    NotFound(String)
+}
+
+#[derive(serde::Serialize)]
+struct ErrorResponse {
+    status: u16,
+    message: String
+}
+
+impl IntoResponse for AppError {
+    fn into_response(self) -> axum::response::Response {
+        let (status, data) = match &self {
+            AppError::DatabaseError(e)=>{
+                eprintln!("database error: {}", e);
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    ErrorResponse {
+                        status: 99,
+                        message: "a database error occurred".to_string()
+                    }
+                )
+            },
+            AppError::NotFound(e)=>{
+                eprintln!("not found error: {}", e);
+                (
+                    StatusCode::NOT_FOUND,
+                    ErrorResponse {
+                        status: 404,
+                        message: format!("resource not found {}", e)
+                    }
+                )
+            }
+        };
+        let body = Json(data);
+        (status, body).into_response()
+    }
+}
