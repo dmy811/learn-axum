@@ -18,7 +18,10 @@ pub async fn login(
 
     let user = row.ok_or_else(||AppError::InvalidLogin())?;
 
-    let verified = bcrypt::verify(payload.password, &user.password)
+    let verified = tokio::task::spawn_blocking(move || {
+        bcrypt::verify(payload.password, &user.password)
+    }).await
+    .map_err(|_| AppError::InvalidLogin())?
     .map_err(|_| AppError::InvalidLogin())?;
 
     if !verified {
