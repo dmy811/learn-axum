@@ -1,11 +1,13 @@
-use axum::{Extension, Json};
-use axum::extract::{Path, State};
+use axum::{Json};
+use axum::extract::{Multipart, Path, State};
 use axum::http::StatusCode;
+use tokio::fs::File;
+use tokio::io::AsyncWriteExt;
+use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::AppState;
 use crate::layers::auth::USER_CONTEXT;
-use crate::models::auth::UserContext;
 use crate::models::task::CreateTask;
 use crate::models::task::Task;
 use crate::models::task::UpdateTask;
@@ -16,7 +18,7 @@ pub async fn create_task(
     Json(payload): Json<CreateTask>,
 ) -> Result<Json<Task>, AppError> {
     let user_ctx = USER_CONTEXT.with(|u| u.clone());
-    
+
     let data_result = sqlx::query_as!(
         Task,
         "INSERT INTO tasks (title, created_by) VALUES ($1, $2) RETURNING id, title, completed, created_by",
@@ -83,4 +85,44 @@ pub async fn delete_task(
     } else {
         Err(AppError::NotFound(format!("task with id {} not found", id)))
     }
+}
+
+pub async fn upload(
+    State(app_state): State<AppState>,
+    mut multipart: Multipart
+) -> Result<StatusCode, AppError> {
+    while let Some(mut field) = multipart.next_field().await? {
+        let name = field.name().unwrap_or_default();
+        if name != "image" {
+            continue;
+        }
+
+        let content_type = field.content_type().unwrap_or_default();
+        if !content_type.starts_with("image/") {
+            continue;
+        }
+
+        let ext_opt = std::path::Path::new(field.file_name().unwrap_or_default())
+            .extension()
+            .and_then(std::ffi::OsStr::to_str);
+
+        let ext = match ext_opt {
+            Some(ext) => ext,
+            None => continue
+        };
+
+        let file_name = format!("{}.{}", Uuid::new_v4().to_string(), ext);
+
+        let path = std::path::Path::new(&app_state.storage_path)
+            .join(file_name);
+
+        let mut file = File::create(path).await?;
+
+        while let Some(chunk) = field.chunk().await? {
+            file.write_all(&chunk).await?;
+        }
+
+        return Ok(StatusCode::CREATED)
+    }
+    Err(AppError::NotFound("file not found".to_string()))
 }

@@ -1,4 +1,4 @@
-use axum::{Json, http::StatusCode, response::IntoResponse};
+use axum::{Json, extract::multipart::MultipartError, http::StatusCode, response::IntoResponse};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -13,7 +13,13 @@ pub enum AppError {
     InvalidLogin(),
 
     #[error("invalid token")]
-    InvalidToken()
+    InvalidToken(),
+
+    #[error("Error multipart")]
+    ErrorMultipart(#[from] MultipartError),
+
+    #[error("IO Error")]
+    IoError(#[from] std::io::Error)
 }
 
 #[derive(serde::Serialize)]
@@ -60,6 +66,24 @@ impl IntoResponse for AppError {
                     ErrorResponse {
                         status: 401,
                         message: "invalid or missing token".to_string()
+                    }
+                )
+            },
+            AppError::ErrorMultipart(e)=>{
+                (
+                    StatusCode::BAD_REQUEST,
+                    ErrorResponse {
+                        status: 404,
+                        message: e.to_string()
+                    }
+                )
+            },
+            AppError::IoError(e)=>{
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    ErrorResponse {
+                        status: 500,
+                        message: e.to_string()
                     }
                 )
             }

@@ -19,10 +19,12 @@ async fn main() {
     dotenv::dotenv().ok();
 
     let database_url = std::env::var("DATABASE_URL").expect("DATABSE_URL must be set");
+    let storage_path = std::env::var("STORAGE_PATH").expect("STORAGE_PATH must be set");
     let db_pool = PgPool::connect(&database_url).await.expect("could not connect to postgresql database");
 
     let app_state = AppState {
-        db: db_pool
+        db: db_pool,
+        storage_path
     };
 
     let governor_layer = GovernorConfigBuilder::default()
@@ -32,7 +34,8 @@ async fn main() {
     .expect("could not build governor");
 
     let public_route = Router::new()
-    .route("/login", post(routes::auth::login));
+    .route("/login", post(routes::auth::login))
+    .route("/upload", post(routes::task::upload));
 
     let protected_route = Router::new()
     .route("/tasks", post(routes::task::create_task).get(routes::task::list_tasks))
